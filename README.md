@@ -67,8 +67,3 @@ It is strongly recommended to use [I18N metadata for translation](https://angula
   - `id`: The unique ID of the translation unit.
   - `locale`: The target language code.
   - `translation`: The new translated text.
-
-## TODO
-
-- document best practices adding src/locale to gitignore and using description in i18n tags
-- add biome
