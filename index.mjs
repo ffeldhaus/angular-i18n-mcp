@@ -23,7 +23,17 @@ export async function parseXlf(filePath) {
 
 export async function saveXlf(filePath, doc) {
   const serializer = new XMLSerializer();
-  const xmlString = serializer.serializeToString(doc);
+  let xmlString = serializer.serializeToString(doc);
+
+  // Post-process to match Angular's preferred escaping (including " and ' in text content)
+  // We only replace inside text nodes (between > and <)
+  xmlString = xmlString.replace(/>([^<]+)</g, (_match, p1) => {
+    return `>${p1
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;')
+        .replace(/>/g, "&gt;")}<`;
+  });
+
   await fs.writeFile(filePath, xmlString, "utf-8");
 }
 
@@ -41,16 +51,16 @@ export async function listTranslations(name, args) {
   const filteredUnits =
     name === "list_new_translations"
       ? units.filter((unit) => {
-          const segment = unit.getElementsByTagName("segment")[0];
-          const target = unit.getElementsByTagName("target")[0];
+        const segment = unit.getElementsByTagName("segment")[0];
+        const target = unit.getElementsByTagName("target")[0];
 
-          // XLIFF 2.0: state is usually on segment
-          if (segment && segment.getAttribute("state") === "initial") return true;
-          // XLIFF 1.2: state is usually on target
-          if (target && target.getAttribute("state") === "initial") return true;
+        // XLIFF 2.0: state is usually on segment
+        if (segment && segment.getAttribute("state") === "initial") return true;
+        // XLIFF 1.2: state is usually on target
+        if (target && target.getAttribute("state") === "initial") return true;
 
-          return false;
-        })
+        return false;
+      })
       : units;
 
   const totalCount = filteredUnits.length;

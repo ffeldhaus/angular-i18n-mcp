@@ -252,4 +252,61 @@ ${units}    </body>
       expect(updatedContent).not.toContain("&lt;ph");
     });
   });
+
+  describe("Escaping and Quotes", () => {
+    it("should correctly extract and handle quotes and special characters", async () => {
+      await seedTestData();
+
+      const result = await extractI18n();
+      expect(result).toBe("Extraction and merge completed successfully.");
+
+      const extractedXlf = await fs.readFile(path.join(TEST_LOCALE_DIR, "messages.xlf"), "utf-8");
+
+      // Verify quotes
+      expect(extractedXlf).toContain("Quotes: &apos;single&apos; and &quot;double&quot;");
+      // Verify specials
+      expect(extractedXlf).toContain("Specials: &amp; &lt; &gt;");
+      // Verify more symbols
+      expect(extractedXlf).toContain("More Symbols: + # $ %");
+      // Verify emojis
+      expect(extractedXlf).toContain("Emojis: 😄 🚀");
+      // Verify non-Latin scripts
+      expect(extractedXlf).toContain("Japanese: 日本語");
+      expect(extractedXlf).toContain("Chinese: 汉语");
+      expect(extractedXlf).toContain("Arabic: العربية");
+      // Verify accents
+      expect(extractedXlf).toContain("Accents: é ä ö ü");
+
+      // Verify merge into target file
+      const enXlf = await fs.readFile(path.join(TEST_LOCALE_DIR, "messages.en.xlf"), "utf-8");
+      expect(enXlf).toContain("Quotes: &apos;single&apos; and &quot;double&quot;");
+
+      // Test manual update with quotes
+      const listResult = await listTranslations("list_all_translations", { locale: "en" });
+      const firstUnit = listResult.units[0];
+      const idMatch = firstUnit.match(/id="([^"]+)"/);
+      const unitId = idMatch ? idMatch[1] : null;
+
+      const complexTranslation = 'He said "Hello" & then left\'s';
+      await updateTranslation({
+        id: unitId,
+        locale: "en",
+        translation: complexTranslation,
+      });
+
+      const updatedEnXlf = await fs.readFile(
+        path.join(TEST_LOCALE_DIR, "messages.en.xlf"),
+        "utf-8"
+      );
+      // Verify that our update already handles the preferred escaping
+      expect(updatedEnXlf).toContain("He said &quot;Hello&quot; &amp; then left&apos;s");
+
+      // Let's see what happens if we run extract-i18n again
+      await extractI18n();
+      const finalEnXlf = await fs.readFile(path.join(TEST_LOCALE_DIR, "messages.en.xlf"), "utf-8");
+
+      // If this fails, it means we have a toggling issue
+      expect(finalEnXlf).toContain("He said &quot;Hello&quot; &amp; then left&apos;s");
+    }, 60000); // 60s timeout
+  });
 });
