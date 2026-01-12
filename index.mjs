@@ -4,8 +4,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
+import { z } from "zod";
 
 const LOCALE_DIR = process.env.LOCALE_DIR || "src/locale";
 
@@ -57,16 +57,16 @@ export async function listTranslations(toolName, args) {
   const filteredUnits =
     toolName === "list_new_translations"
       ? units.filter((unit) => {
-        const segment = unit.getElementsByTagName("segment")[0];
-        const target = unit.getElementsByTagName("target")[0];
+          const segment = unit.getElementsByTagName("segment")[0];
+          const target = unit.getElementsByTagName("target")[0];
 
-        // XLIFF 2.0: state is usually on segment
-        if (segment && segment.getAttribute("state") === "initial") return true;
-        // XLIFF 1.2: state is usually on target
-        if (target && target.getAttribute("state") === "initial") return true;
+          // XLIFF 2.0: state is usually on segment
+          if (segment && segment.getAttribute("state") === "initial") return true;
+          // XLIFF 1.2: state is usually on target
+          if (target && target.getAttribute("state") === "initial") return true;
 
-        return false;
-      })
+          return false;
+        })
       : units;
 
   const totalCount = filteredUnits.length;
@@ -222,10 +222,15 @@ const server = new McpServer(
   }
 );
 
-server.tool("extract_i18n", "Extract i18n strings and merge into target files using Angular CLI", {}, async () => {
-  const text = await extractI18n();
-  return { content: [{ type: "text", text }] };
-});
+server.tool(
+  "extract_i18n",
+  "Extract i18n strings and merge into target files using Angular CLI",
+  {},
+  async () => {
+    const text = await extractI18n();
+    return { content: [{ type: "text", text }] };
+  }
+);
 
 server.tool(
   "list_new_translations",
