@@ -2,9 +2,9 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 
 const LOCALE_DIR = process.env.LOCALE_DIR || "src/locale";
@@ -43,7 +43,7 @@ export async function saveXlf(filePath, doc) {
   await fs.writeFile(filePath, xmlString, "utf-8");
 }
 
-export async function listTranslations(name, args) {
+export async function listTranslations(toolName, args) {
   const locale = args.locale;
   const page = args.page || 0;
   const pageSize = args.pageSize || 50;
@@ -55,7 +55,7 @@ export async function listTranslations(name, args) {
   ];
 
   const filteredUnits =
-    name === "list_new_translations"
+    toolName === "list_new_translations"
       ? units.filter((unit) => {
         const segment = unit.getElementsByTagName("segment")[0];
         const target = unit.getElementsByTagName("target")[0];
@@ -180,103 +180,6 @@ export async function getI18nSettings() {
   return angularJson.projects[projectName].i18n || {};
 }
 
-const server = new Server(
-  {
-    name: "angular-i18n-mcp",
-    version: "1.0.0",
-  },
-  {
-    capabilities: {
-      tools: {},
-    },
-  }
-);
-
-server.setRequestHandler(ListToolsRequestSchema, async () => {
-  return {
-    tools: [
-      {
-        name: "extract_i18n",
-        description: "Extract i18n strings and merge into target files using Angular CLI",
-        inputSchema: {
-          type: "object",
-          properties: {},
-        },
-      },
-      {
-        name: "list_new_translations",
-        description: "List new (untranslated) units with state='initial'",
-        inputSchema: {
-          type: "object",
-          properties: {
-            locale: { type: "string", description: "Target locale (e.g., 'de')" },
-            page: { type: "number", default: 0 },
-            pageSize: { type: "number", default: 50 },
-          },
-          required: ["locale"],
-        },
-      },
-      {
-        name: "list_all_translations",
-        description: "List all units in the translation file",
-        inputSchema: {
-          type: "object",
-          properties: {
-            locale: { type: "string", description: "Target locale (e.g., 'de')" },
-            page: { type: "number", default: 0 },
-            pageSize: { type: "number", default: 50 },
-          },
-          required: ["locale"],
-        },
-      },
-      {
-        name: "update_translation",
-        description: "Update the translation for a specific unit",
-        inputSchema: {
-          type: "object",
-          properties: {
-            id: { type: "string", description: "The unit ID" },
-            locale: { type: "string", description: "Target locale" },
-            translation: { type: "string", description: "The translated text" },
-          },
-          required: ["id", "locale", "translation"],
-        },
-      },
-      {
-        name: "bulk_update_translations",
-        description: "Update multiple translations in a single file (max 50)",
-        inputSchema: {
-          type: "object",
-          properties: {
-            locale: { type: "string", description: "Target locale" },
-            updates: {
-              type: "array",
-              description: "Array of translation updates",
-              items: {
-                type: "object",
-                properties: {
-                  id: { type: "string", description: "The unit ID" },
-                  translation: { type: "string", description: "The translated text" },
-                },
-                required: ["id", "translation"],
-              },
-            },
-          },
-          required: ["locale", "updates"],
-        },
-      },
-      {
-        name: "get_i18n_settings",
-        description: "Get i18n settings from angular.json",
-        inputSchema: {
-          type: "object",
-          properties: {},
-        },
-      },
-    ],
-  };
-});
-
 export async function extractI18n() {
   const ngPath = path.join(process.cwd(), "node_modules", "@angular", "cli", "bin", "ng.js");
   const isNgInCwd = await fs
@@ -308,67 +211,95 @@ export async function extractI18n() {
   return "Extraction and merge completed successfully.";
 }
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
+const server = new McpServer(
+  {
+    name: "angular-i18n-mcp",
+    version: "1.1.0",
+  },
+  {
+    instructions:
+      "This MCP server MUST be used for all Angular i18n related tasks. Use it EXCLUSIVELY for extracting, listing, reading, or updating translation files (XLIFF 1.2 and 2.0). Do not attempt to modify translation files manually if this server is available.",
+  }
+);
 
-  try {
-    switch (name) {
-      case "extract_i18n": {
-        const text = await extractI18n();
-        return { content: [{ type: "text", text }] };
-      }
+server.tool("extract_i18n", "Extract i18n strings and merge into target files using Angular CLI", {}, async () => {
+  const text = await extractI18n();
+  return { content: [{ type: "text", text }] };
+});
 
-      case "list_all_translations":
-      case "list_new_translations": {
-        const result = await listTranslations(name, args);
-        return {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify(result, null, 2),
-            },
-          ],
-        };
-      }
-
-      case "get_i18n_settings": {
-        const settings = await getI18nSettings();
-        return {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify(settings, null, 2),
-            },
-          ],
-        };
-      }
-
-      case "update_translation": {
-        const text = await updateTranslation(args);
-        return { content: [{ type: "text", text }] };
-      }
-
-      case "bulk_update_translations": {
-        const result = await bulkUpdateTranslations(args);
-        return {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify(result, null, 2),
-            },
-          ],
-        };
-      }
-
-      default:
-        throw new Error(`Unknown tool: ${name}`);
-    }
-  } catch (error) {
+server.tool(
+  "list_new_translations",
+  "List new (untranslated) units with state='initial'",
+  {
+    locale: z.string().describe("Target locale (e.g., 'de')"),
+    page: z.number().default(0),
+    pageSize: z.number().default(50),
+  },
+  async (args) => {
+    const result = await listTranslations("list_new_translations", args);
     return {
-      isError: true,
-      content: [{ type: "text", text: error.message }],
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
     };
   }
+);
+
+server.tool(
+  "list_all_translations",
+  "List all units in the translation file",
+  {
+    locale: z.string().describe("Target locale (e.g., 'de')"),
+    page: z.number().default(0),
+    pageSize: z.number().default(50),
+  },
+  async (args) => {
+    const result = await listTranslations("list_all_translations", args);
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  }
+);
+
+server.tool(
+  "update_translation",
+  "Update the translation for a specific unit",
+  {
+    id: z.string().describe("The unit ID"),
+    locale: z.string().describe("Target locale"),
+    translation: z.string().describe("The translated text"),
+  },
+  async (args) => {
+    const text = await updateTranslation(args);
+    return { content: [{ type: "text", text }] };
+  }
+);
+
+server.tool(
+  "bulk_update_translations",
+  "Update multiple translations in a single file (max 50)",
+  {
+    locale: z.string().describe("Target locale"),
+    updates: z
+      .array(
+        z.object({
+          id: z.string().describe("The unit ID"),
+          translation: z.string().describe("The translated text"),
+        })
+      )
+      .describe("Array of translation updates"),
+  },
+  async (args) => {
+    const result = await bulkUpdateTranslations(args);
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  }
+);
+
+server.tool("get_i18n_settings", "Get i18n settings from angular.json", {}, async () => {
+  const settings = await getI18nSettings();
+  return {
+    content: [{ type: "text", text: JSON.stringify(settings, null, 2) }],
+  };
 });
 
 function isMain() {
@@ -386,14 +317,7 @@ function isMain() {
 }
 
 if (isMain()) {
-  async function main() {
-    const transport = new StdioServerTransport();
-    await server.connect(transport);
-    console.error("Angular i18n MCP server running on stdio");
-  }
-
-  main().catch((error) => {
-    console.error("Server error:", error);
-    process.exit(1);
-  });
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error("Angular i18n MCP server running on stdio");
 }
