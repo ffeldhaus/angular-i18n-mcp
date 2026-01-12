@@ -4,12 +4,9 @@ import path from "node:path";
 // Set LOCALE_DIR relative to project root
 process.env.LOCALE_DIR = "test/locale";
 
-const {
-  listTranslations,
-  updateTranslations,
-  extractI18n,
-  getI18nSettings,
-} = await import("../index.mjs");
+const { listTranslations, updateTranslations, extractI18n, getI18nSettings } = await import(
+  "../index.mjs"
+);
 
 describe("Angular i18n MCP Server - Integration Tests", () => {
   const TEST_LOCALE_DIR = "test/locale";
@@ -148,7 +145,10 @@ ${units}    </body>
       const unitId = "unit-1";
       const newTranslation = "Translated V1.2";
 
-      await updateTranslations({ locale: "en", updates: [{ id: unitId, translation: newTranslation }] });
+      await updateTranslations({
+        locale: "en",
+        updates: [{ id: unitId, translation: newTranslation }],
+      });
 
       const updatedContent = await fs.readFile(
         path.join(TEST_LOCALE_DIR, "messages.en.xlf"),

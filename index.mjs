@@ -57,16 +57,16 @@ export async function listTranslations(toolName, args) {
   const filteredUnits =
     toolName === "list_new_translations"
       ? units.filter((unit) => {
-        const segment = unit.getElementsByTagName("segment")[0];
-        const target = unit.getElementsByTagName("target")[0];
+          const segment = unit.getElementsByTagName("segment")[0];
+          const target = unit.getElementsByTagName("target")[0];
 
-        // XLIFF 2.0: state is usually on segment
-        if (segment && segment.getAttribute("state") === "initial") return true;
-        // XLIFF 1.2: state is usually on target
-        if (target && target.getAttribute("state") === "initial") return true;
+          // XLIFF 2.0: state is usually on segment
+          if (segment && segment.getAttribute("state") === "initial") return true;
+          // XLIFF 1.2: state is usually on target
+          if (target && target.getAttribute("state") === "initial") return true;
 
-        return false;
-      })
+          return false;
+        })
       : units;
 
   const totalCount = filteredUnits.length;
