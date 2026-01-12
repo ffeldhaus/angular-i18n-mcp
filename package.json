@@ -1,7 +1,7 @@
 {
   "name": "angular-i18n-mcp",
   "version": "1.2.0",
-  "description": "MCP server for managing Angular i18n XLIFF 2.0 files",
+  "description": "MCP server for managing Angular i18n XLIFF 1.2 and 2.0 files",
   "license": "Apache-2.0",
   "main": "index.mjs",
   "type": "module",

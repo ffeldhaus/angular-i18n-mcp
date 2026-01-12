@@ -6,10 +6,9 @@ process.env.LOCALE_DIR = "test/locale";
 
 const {
   listTranslations,
-  updateTranslation,
+  updateTranslations,
   extractI18n,
   getI18nSettings,
-  bulkUpdateTranslations,
 } = await import("../index.mjs");
 
 describe("Angular i18n MCP Server - Integration Tests", () => {
@@ -123,7 +122,7 @@ ${units}    </body>
       expect(result.units[0]).toContain('<segment state="initial">');
 
       // Update one unit to be translated
-      await updateTranslation({ id: "unit-1", locale: "en", translation: "New" });
+      await updateTranslations({ locale: "en", updates: [{ id: "unit-1", translation: "New" }] });
       const resultAfter = await listTranslations("list_new_translations", { locale: "en" });
       expect(resultAfter.totalCount).toBe(14);
     });
@@ -149,7 +148,7 @@ ${units}    </body>
       const unitId = "unit-1";
       const newTranslation = "Translated V1.2";
 
-      await updateTranslation({ id: unitId, locale: "en", translation: newTranslation });
+      await updateTranslations({ locale: "en", updates: [{ id: unitId, translation: newTranslation }] });
 
       const updatedContent = await fs.readFile(
         path.join(TEST_LOCALE_DIR, "messages.en.xlf"),
@@ -167,7 +166,7 @@ ${units}    </body>
     });
   });
 
-  describe("updateTranslation", () => {
+  describe("updateTranslations", () => {
     beforeEach(async () => {
       await seedTestData();
     });
@@ -176,13 +175,12 @@ ${units}    </body>
       const unitId = "unit-1";
       const newTranslation = "Translated Hello";
 
-      const result = await updateTranslation({
-        id: unitId,
+      const result = await updateTranslations({
         locale: "en",
-        translation: newTranslation,
+        updates: [{ id: unitId, translation: newTranslation }],
       });
 
-      expect(result).toBe(`Updated translation for unit ${unitId}`);
+      expect(result.updated).toContain(unitId);
 
       const updatedContent = await fs.readFile(
         path.join(TEST_LOCALE_DIR, "messages.en.xlf"),
@@ -191,19 +189,13 @@ ${units}    </body>
       expect(updatedContent).toContain(`<segment state="translated">`);
       expect(updatedContent).toContain(`<target>${newTranslation}</target>`);
     });
-  });
-
-  describe("bulkUpdateTranslations", () => {
-    beforeEach(async () => {
-      await seedTestData();
-    });
 
     it("should update multiple units in a single call", async () => {
       const updates = [
         { id: "unit-1", translation: "Bulk 1" },
         { id: "unit-2", translation: "Bulk 2" },
       ];
-      const result = await bulkUpdateTranslations({ locale: "en", updates });
+      const result = await updateTranslations({ locale: "en", updates });
 
       expect(result.updated).toContain("unit-1");
       expect(result.updated).toContain("unit-2");
@@ -222,7 +214,7 @@ ${units}    </body>
         { id: "unit-1", translation: "Bulk 1" },
         { id: "non-existent", translation: "No" },
       ];
-      const result = await bulkUpdateTranslations({ locale: "en", updates });
+      const result = await updateTranslations({ locale: "en", updates });
 
       expect(result.updated).toContain("unit-1");
       expect(result.notFound).toContain("non-existent");
@@ -233,7 +225,7 @@ ${units}    </body>
         id: `unit-${i}`,
         translation: `Trans ${i}`,
       }));
-      await expect(bulkUpdateTranslations({ locale: "en", updates })).rejects.toThrow(
+      await expect(updateTranslations({ locale: "en", updates })).rejects.toThrow(
         "Maximum 50 updates allowed per tool call."
       );
     });
@@ -241,7 +233,7 @@ ${units}    </body>
     it("should not escape XML tags in translations (like <ph> or <pc>)", async () => {
       const id = "unit-1";
       const translation = 'Hello <ph id="0"/> world';
-      await updateTranslation({ id, locale: "en", translation });
+      await updateTranslations({ locale: "en", updates: [{ id, translation }] });
 
       const updatedContent = await fs.readFile(
         path.join(TEST_LOCALE_DIR, "messages.en.xlf"),
@@ -288,10 +280,9 @@ ${units}    </body>
       const unitId = idMatch ? idMatch[1] : null;
 
       const complexTranslation = 'He said "Hello" & then left\'s';
-      await updateTranslation({
-        id: unitId,
+      await updateTranslations({
         locale: "en",
-        translation: complexTranslation,
+        updates: [{ id: unitId, translation: complexTranslation }],
       });
 
       const updatedEnXlf = await fs.readFile(

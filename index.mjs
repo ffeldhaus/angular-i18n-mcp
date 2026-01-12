@@ -57,16 +57,16 @@ export async function listTranslations(toolName, args) {
   const filteredUnits =
     toolName === "list_new_translations"
       ? units.filter((unit) => {
-          const segment = unit.getElementsByTagName("segment")[0];
-          const target = unit.getElementsByTagName("target")[0];
+        const segment = unit.getElementsByTagName("segment")[0];
+        const target = unit.getElementsByTagName("target")[0];
 
-          // XLIFF 2.0: state is usually on segment
-          if (segment && segment.getAttribute("state") === "initial") return true;
-          // XLIFF 1.2: state is usually on target
-          if (target && target.getAttribute("state") === "initial") return true;
+        // XLIFF 2.0: state is usually on segment
+        if (segment && segment.getAttribute("state") === "initial") return true;
+        // XLIFF 1.2: state is usually on target
+        if (target && target.getAttribute("state") === "initial") return true;
 
-          return false;
-        })
+        return false;
+      })
       : units;
 
   const totalCount = filteredUnits.length;
@@ -119,24 +119,7 @@ function applyTranslationUpdate(doc, units, id, translation) {
   return true;
 }
 
-export async function updateTranslation(args) {
-  const { id, locale, translation } = args;
-  const filePath = await getXlfPath(locale);
-  const doc = await parseXlf(filePath);
-  const units = [
-    ...Array.from(doc.getElementsByTagName("unit")),
-    ...Array.from(doc.getElementsByTagName("trans-unit")),
-  ];
-
-  if (applyTranslationUpdate(doc, units, id, translation)) {
-    await saveXlf(filePath, doc);
-    return `Updated translation for unit ${id}`;
-  } else {
-    throw new Error(`Unit with id "${id}" not found.`);
-  }
-}
-
-export async function bulkUpdateTranslations(args) {
+export async function updateTranslations(args) {
   const { locale, updates } = args;
   if (!Array.isArray(updates)) {
     throw new Error("Updates must be an array.");
@@ -214,7 +197,7 @@ export async function extractI18n() {
 const server = new McpServer(
   {
     name: "angular-i18n-mcp",
-    version: "1.1.0",
+    version: "1.3.0",
   },
   {
     instructions:
@@ -265,21 +248,7 @@ server.tool(
 );
 
 server.tool(
-  "update_translation",
-  "Update the translation for a specific unit",
-  {
-    id: z.string().describe("The unit ID"),
-    locale: z.string().describe("Target locale"),
-    translation: z.string().describe("The translated text"),
-  },
-  async (args) => {
-    const text = await updateTranslation(args);
-    return { content: [{ type: "text", text }] };
-  }
-);
-
-server.tool(
-  "bulk_update_translations",
+  "update_translations",
   "Update multiple translations in a single file (max 50)",
   {
     locale: z.string().describe("Target locale"),
@@ -293,7 +262,7 @@ server.tool(
       .describe("Array of translation updates"),
   },
   async (args) => {
-    const result = await bulkUpdateTranslations(args);
+    const result = await updateTranslations(args);
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
     };
