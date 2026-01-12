@@ -27,12 +27,18 @@ export async function saveXlf(filePath, doc) {
 
   // Post-process to match Angular's preferred escaping (including " and ' in text content)
   // We only replace inside text nodes (between > and <)
-  xmlString = xmlString.replace(/>([^<]+)</g, (_match, p1) => {
-    return `>${p1
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&apos;')
-        .replace(/>/g, "&gt;")}<`;
-  });
+  let result = "";
+  let lastIndex = 0;
+  const regex = />([^<]+)</g;
+  let match = regex.exec(xmlString);
+  while (match !== null) {
+    result += xmlString.substring(lastIndex, match.index + 1);
+    result += match[1].replace(/"/g, "&quot;").replace(/'/g, "&apos;").replace(/>/g, "&gt;");
+    lastIndex = regex.lastIndex - 1;
+    match = regex.exec(xmlString);
+  }
+  result += xmlString.substring(lastIndex);
+  xmlString = result;
 
   await fs.writeFile(filePath, xmlString, "utf-8");
 }
